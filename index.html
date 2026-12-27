@@ -10,11 +10,13 @@
 <title>에스비 증권</title>
 <link rel="icon" href="static/icon-192.png">
 <link rel="apple-touch-icon" href="static/icon-192.png">
+<meta name="apple-mobile-web-app-title" content="에스비 증권">
 <link rel="manifest" href="static/manifest.webmanifest">
+<script defer src="static/install.js?v=4"></script>
 <link rel="preconnect" href="https://script.google.com" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="static/style.css?v=3">
-<script type="module" src="static/app.js?v=3"></script>
+<link rel="stylesheet" href="static/style.css?v=4">
+<script type="module" src="static/app.js?v=4"></script>
 </head>
 <body>
 <form class="gate" id="login">
@@ -26,6 +28,7 @@
     <label class="field"><span>관리자 비밀번호</span><input name="password" type="password" autocomplete="current-password" required></label>
     <p class="error" role="alert" hidden></p>
     <button class="btn main">로그인</button>
+    <button type="button" class="btn" data-install hidden>앱 설치</button>
   </div>
 </form>
 <div id="app" hidden>

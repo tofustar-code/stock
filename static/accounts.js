@@ -1,8 +1,8 @@
 // 계좌 표('기본' 탭)와 일자별 기록('일자별' 탭)
-import { S, draw, held, saveBook, saved } from './app.js?v=3';
-import { lineChart } from './chart.js?v=3';
-import { amountInput, ask, button, el, formDialog, gain, rate, short, toast, won } from './common.js?v=3';
-import { cells, amount, daily, outs, readDays, row, total, ymd } from './model.js?v=3';
+import { S, draw, held, saveBook, saved } from './app.js?v=4';
+import { lineChart } from './chart.js?v=4';
+import { amountInput, ask, button, el, formDialog, gain, rate, short, toast, won } from './common.js?v=4';
+import { cells, amount, daily, outs, readDays, row, total, ymd } from './model.js?v=4';
 
 const COLS = [['cost', '원금'], ['value', '평가액'], ['cash', '예수금']];
 export const title = (a) => [a.org, a.use].filter(Boolean).join(' ');

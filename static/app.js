@@ -1,10 +1,10 @@
 // 에스비 증권: 로그인, 첫 화면(계좌), 시세, 뉴스. 고치면 HTML과 모든 import의 ?v=를 같은 새 숫자로 바꿉니다.
-import { accounts, dailyPage, dot } from './accounts.js?v=3';
-import { hills, lineChart, spark } from './chart.js?v=3';
-import { $, ask, button, el, formDialog, gain as diff, pct, rate, session, toast, tone, when, won } from './common.js?v=3';
-import { cashLine, guide } from './guide.js?v=3';
-import { total, ymd } from './model.js?v=3';
-import { quantity, saving as grow } from './plan.js?v=3';
+import { accounts, dailyPage, dot } from './accounts.js?v=4';
+import { hills, lineChart, spark } from './chart.js?v=4';
+import { $, ask, button, el, formDialog, gain as diff, pct, rate, session, toast, tone, when, won } from './common.js?v=4';
+import { cashLine, guide } from './guide.js?v=4';
+import { total, ymd } from './model.js?v=4';
+import { quantity, saving as grow } from './plan.js?v=4';
 
 export const G = { krStock: ['국내 개별주', 'kr'], usStock: ['미국 개별주', 'us'], krEtf: ['국내 ETF', 'kr'], usEtf: ['미국 ETF', 'us'] };
 const PAGES = { home: ['계좌', home], daily: ['일자별', (at) => dailyPage(view, at)], strategy: ['투자전략', () => guide(view)], market: ['시세', market], news: ['뉴스', news], calc: ['계산기', calc] };

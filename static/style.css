@@ -21,7 +21,7 @@ textarea { display: block; resize: vertical; }
 /* 로그인 */
 .gate { min-height: 100dvh; display: grid; place-content: center; justify-items: center; padding: 24px 20px; background: linear-gradient(var(--sky), var(--blush)); }
 .gate img { width: 210px; height: auto; margin-bottom: -4px; }
-.gate > div { width: min(390px, 100vw - 40px); padding: 30px; border-radius: 26px; background: var(--card); box-shadow: 0 24px 60px -28px #7a4a2c80; } .gate h1 { font-size: 28px; } .gate .btn { width: 100%; margin-top: 20px; }
+.gate > div { width: min(390px, 100vw - 40px); padding: 30px; border-radius: 26px; background: var(--card); box-shadow: 0 24px 60px -28px #7a4a2c80; } .gate h1 { font-size: 28px; } .gate .btn { width: 100%; margin-top: 20px; } .gate [data-install] { margin-top: 10px; }
 
 /* 위쪽 메뉴 */
 .top { position: sticky; top: 0; z-index: 10; background: #fffaf4f2; border-bottom: 1px solid var(--line); }
