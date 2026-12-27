@@ -1,16 +1,38 @@
 // 투자전략: 계좌마다 담을 종목 표, 금리와 환율, 내 종목 점검, 나의 원칙, 가계부 연결
-import { S, draw, holds, live, money, saveBook, stampBar } from './app.js?v=2';
-import { dot, noBook, title } from './accounts.js?v=2';
-import { ask, button, el, formDialog, pct, toast, tone, won } from './common.js?v=2';
-import { SERVER } from './config.js?v=2';
-import { check, fxLevel, rateLevel, total, ymd } from './model.js?v=2';
+import { S, draw, held, holds, live, money, saveBook, stampBar } from './app.js?v=3';
+import { dot, flat, linkName, noBook, title } from './accounts.js?v=3';
+import { ask, button, el, formDialog, pct, toast, tone, won } from './common.js?v=3';
+import { SERVER } from './config.js?v=3';
+import { check, fxLevel, rateLevel, total, ymd } from './model.js?v=3';
 
-const flat = (x) => x.replace(/\s/g, '').toLowerCase(), dec = (v) => parseFloat(String(v).replace(/[^\d.]/g, '')) || 0;
+const dec = (v) => parseFloat(String(v).replace(/[^\d.]/g, '')) || 0;
 const itemOf = (name) => S.items.find((i) => flat(i.name) === flat(name));
 async function linkCode(renew) {
   try { const { key } = await ask('linkCode', { renew }); await navigator.clipboard.writeText(`${SERVER}|${key}`); toast('연결 코드를 복사했습니다.'); } catch (e) { toast(e.status ? e.message : `복사하지 못했습니다. ${e.message}`); }
 }
-const linkCard = () => el('section', { class: 'card' }, el('h2', {}, '가계부와 연결'), el('p', { class: 'dim' }, '계좌 표에 적은 원금과 평가액을 가계부의 자산·연금에서 불러올 수 있습니다. 예수금과 은행 잔액은 보내지 않습니다. 복사한 코드를 가계부의 설정 > 주식투자전략 연결에 붙여 넣으세요. 다른 사람에게는 보내지 마세요.'),
+// 가계부에 보낼 계좌 고르기. 끈 계좌는 서버가 보내지 않습니다. 은행과 현금은 원래 보내지 않아 목록에 없습니다.
+function shareList() {
+  const b = S.book;
+  if (!b) return null;
+  if (S.version < 3) return el('p', { class: 'late' }, '보낼 계좌를 고르려면 서버 코드를 새 버전으로 배포해 주세요. 지금은 금액이 있는 투자 계좌를 모두 보냅니다.');
+  const mine = held(), own = b.accounts.filter((a) => a.kind !== 'cash'), names = new Set(own.map((a) => flat(linkName(a)))), off = () => (b.off ||= []);
+  const rows = [
+    ...own.map((a) => { const h = a.cost || a.value ? a : mine.find((x) => flat(x.name) === flat(linkName(a))); return { name: title(a), no: a.no, as: linkName(a), h, from: h && h !== a, on: () => a.share !== false, set: (v) => { a.share = v; } }; }),
+    ...mine.filter((h) => !names.has(flat(h.name))).map((h) => ({ name: h.name, as: h.name, h, from: true, on: () => !off().some((x) => flat(x) === flat(h.name)), set: (v) => { b.off = off().filter((x) => flat(x) !== flat(h.name)); if (!v) b.off.push(h.name); } })),
+  ];
+  const sum = el('p', { class: 'dim', role: 'status' }), boxes = [];
+  const paint = () => { const on = rows.filter((r) => r.on() && r.h); sum.textContent = on.length ? `가계부로 ${on.length}개 계좌, 평가액 ${won(on.reduce((s, r) => s + r.h.value, 0))}을 보냅니다.` : '가계부로 보내는 계좌가 없습니다.'; boxes.forEach((x, k) => { x.checked = rows[k].on(); }); };
+  const all = (v) => { rows.forEach((r) => r.set(v)); paint(); saveBook(); };
+  const list = el('ul', { class: 'share' }, rows.map((r) => {
+    const box = el('input', { type: 'checkbox', onchange: () => { r.set(box.checked); paint(); saveBook(); } });
+    boxes.push(box);
+    return el('li', {}, el('label', { class: 'use' }, box, el('span', {}, el('b', {}, r.name, r.no && el('small', {}, r.no)), el('small', {}, `가계부 이름: ${r.as}${r.from ? ' (보유 기록으로 계산)' : ''}`)), el('span', { class: r.h ? '' : 'dim' }, r.h ? won(r.h.value) : '금액 없음')));
+  }));
+  paint();
+  return [el('div', { class: 'head' }, el('h3', {}, '보낼 계좌 고르기'), el('div', { class: 'row' }, button('모두 선택', () => all(true), { class: 'btn small' }), button('모두 해제', () => all(false), { class: 'btn small' }))), sum, list];
+}
+const linkCard = () => el('section', { class: 'card' }, el('h2', {}, '가계부와 연결'), el('p', { class: 'dim' }, '고른 계좌의 원금과 평가액만 가계부의 자산·연금에서 불러올 수 있습니다. 예수금과 은행 잔액은 보내지 않습니다. 고르면 저절로 저장되고, 가계부에는 10분쯤 안에 반영됩니다. 가계부 표에 이미 적은 금액은 바뀌지 않습니다.'), shareList(),
+  el('p', { class: 'dim' }, '처음 연결할 때 코드를 복사해 가계부의 설정 > 주식투자전략 연결에 붙여 넣으세요. 이미 연결했다면 다시 하지 않아도 됩니다. 코드는 다른 사람에게 보내지 마세요.'),
   el('div', { class: 'row' }, button('가계부 연결 코드 복사', () => linkCode(false), { class: 'btn small' }), button('코드 새로 만들기', () => { if (confirm('예전 코드로 연결한 가계부는 끊깁니다. 새로 만들까요?')) linkCode(true); }, { class: 'btn small' })));
 
 // 현금 목표와 견주기

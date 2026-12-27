@@ -1,7 +1,7 @@
 // 계산기: 금액으로 종목별 수량 나누기, 적립 계산. 정해진 규칙으로 계산하며 규칙은 아래 PRESET, SHORT, CAP에서 바꿉니다.
-import { G, S, live, save, stampBar, usd } from './app.js?v=2';
-import { lineChart } from './chart.js?v=2';
-import { button, el, short, won } from './common.js?v=2';
+import { G, S, live, save, stampBar, usd } from './app.js?v=3';
+import { lineChart } from './chart.js?v=3';
+import { button, el, short, won } from './common.js?v=3';
 
 const PRESET = { // 그룹별 목표 비율(%). 나머지는 현금
   safe: { name: '안정형', krStock: 10, usStock: 5, krEtf: 35, usEtf: 30 },

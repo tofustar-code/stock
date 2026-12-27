@@ -1,15 +1,15 @@
 // 에스비 증권: 로그인, 첫 화면(계좌), 시세, 뉴스. 고치면 HTML과 모든 import의 ?v=를 같은 새 숫자로 바꿉니다.
-import { accounts, dailyPage, dot } from './accounts.js?v=2';
-import { hills, lineChart, spark } from './chart.js?v=2';
-import { $, ask, button, el, formDialog, gain as diff, pct, rate, session, toast, tone, when, won } from './common.js?v=2';
-import { cashLine, guide } from './guide.js?v=2';
-import { total, ymd } from './model.js?v=2';
-import { quantity, saving as grow } from './plan.js?v=2';
+import { accounts, dailyPage, dot } from './accounts.js?v=3';
+import { hills, lineChart, spark } from './chart.js?v=3';
+import { $, ask, button, el, formDialog, gain as diff, pct, rate, session, toast, tone, when, won } from './common.js?v=3';
+import { cashLine, guide } from './guide.js?v=3';
+import { total, ymd } from './model.js?v=3';
+import { quantity, saving as grow } from './plan.js?v=3';
 
 export const G = { krStock: ['국내 개별주', 'kr'], usStock: ['미국 개별주', 'us'], krEtf: ['국내 ETF', 'kr'], usEtf: ['미국 ETF', 'us'] };
 const PAGES = { home: ['계좌', home], daily: ['일자별', (at) => dailyPage(view, at)], strategy: ['투자전략', () => guide(view)], market: ['시세', market], news: ['뉴스', news], calc: ['계산기', calc] };
 const view = $('#view'), ui = { sel: '', tab: 'all', q: '', sort: 'base', days: 65, news: 'market' }, papers = {};
-export const S = { items: [], settings: {}, fx: 0, book: null, days: [] };
+export const S = { items: [], settings: {}, fx: 0, version: 0, book: null, days: [] };
 let q = null, page = '';
 
 export const usd = (i) => i.group.startsWith('us');
@@ -46,7 +46,7 @@ function put(quotes) {
     i.rate = (i.price / i.prev - 1) * 100;
   }
 }
-function take(s) { S.items = s.items; S.settings = s.settings; S.book = s.book || null; S.days = s.days || []; put(s.quotes); if (!S.items.some((i) => i.id === ui.sel)) ui.sel = S.items[0]?.id || ''; }
+function take(s) { S.version = s.version || 0; S.items = s.items; S.settings = s.settings; S.book = s.book || null; S.days = s.days || []; put(s.quotes); if (!S.items.some((i) => i.id === ui.sel)) ui.sel = S.items[0]?.id || ''; }
 // 저장은 차례대로 하나씩 보냅니다. 연달아 바꾸면 마지막 상태만 보냅니다.
 export const saved = { show: () => {} };
 function saver(send) {

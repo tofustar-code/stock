@@ -153,3 +153,5 @@ tbody th { color: inherit; font-size: inherit; text-align: left; font-weight: 50
 @media (max-width: 960px) { .check th a { display: block; margin: 0; } }
 .tabs button { flex: auto; } @media (max-width: 960px) { .check { table-layout: fixed; } .check thead th:first-child { width: 37%; } .check td { font-size: 13px; padding-inline: 0; letter-spacing: -.02em; } }
 @media (max-width: 680px) { .hero .me { display: none; } }
+/* 가계부에 보낼 계좌 고르기 */
+.share { margin: 8px 0 18px; } .share li { border-bottom: 1px solid var(--line); } .share .use { min-height: 56px; padding: 6px 0; } .share .use input { flex: none; } .share .use > span:nth-child(2) { flex: 1; } .share .use > span:last-child { white-space: nowrap; font-weight: 600; } .share .use > .dim { font-weight: 400; } .share small { display: block; color: var(--soft); font-size: 14px; font-weight: 400; } .share b small { display: inline; margin-left: 7px; } .stack h3 { margin: 14px 0 0; font-size: 17px; }

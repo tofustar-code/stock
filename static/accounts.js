@@ -1,14 +1,14 @@
 // 계좌 표('기본' 탭)와 일자별 기록('일자별' 탭)
-import { S, draw, held, saveBook, saved } from './app.js?v=2';
-import { lineChart } from './chart.js?v=2';
-import { amountInput, ask, button, el, formDialog, gain, rate, short, toast, won } from './common.js?v=2';
-import { cells, amount, daily, outs, readDays, row, total, ymd } from './model.js?v=2';
+import { S, draw, held, saveBook, saved } from './app.js?v=3';
+import { lineChart } from './chart.js?v=3';
+import { amountInput, ask, button, el, formDialog, gain, rate, short, toast, won } from './common.js?v=3';
+import { cells, amount, daily, outs, readDays, row, total, ymd } from './model.js?v=3';
 
 const COLS = [['cost', '원금'], ['value', '평가액'], ['cash', '예수금']];
 export const title = (a) => [a.org, a.use].filter(Boolean).join(' ');
 export const dot = (d) => (d ? `${+d.slice(0, 4)}. ${+d.slice(5, 7)}. ${+d.slice(8)}.` : '');
-const flat = (x) => x.replace(/\s/g, '').toLowerCase();
-const linkName = (a) => a.link || a.use || a.org;
+export const flat = (x) => x.replace(/\s/g, '').toLowerCase();
+export const linkName = (a) => a.link || a.use || a.org;
 export const noBook = () => el('p', { class: 'card dim' }, '서버 코드가 예전 버전이라 이 표를 쓸 수 없습니다. 설치 안내의 "새 버전으로 바꾸기"대로 Code.gs를 배포한 뒤 새로 고쳐 주세요.');
 let picked = false; // 기준일을 직접 골랐으면 금액을 고쳐도 오늘로 바꾸지 않습니다
 
