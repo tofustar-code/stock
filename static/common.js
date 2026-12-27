@@ -1,5 +1,6 @@
 // 화면이 함께 쓰는 기능
-import { SERVER } from './config.js';
+import { amount } from './model.js?v=2';
+import { SERVER } from './config.js?v=2';
 // 조금 오래된 브라우저(2022년 이전)에는 없는 기능을 채웁니다.
 AbortSignal.timeout ??= (ms) => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; };
 export const $ = (sel, root = document) => root.querySelector(sel);
@@ -50,7 +51,7 @@ export function toast(message, label, action) {
 }
 export function dialog(title, ...content) {
   const d = el('dialog', { class: 'dialog', 'aria-label': title }, el('h2', {}, title), ...content);
-  d.addEventListener('close', () => d.remove());
+  d.addEventListener('close', () => { const t = $('.toast', d); if (t) document.body.append(t); d.remove(); }); // 창에 떠 있던 알림은 남깁니다
   document.body.append(d);
   d.showModal();
   return d;
@@ -59,12 +60,12 @@ export function dialog(title, ...content) {
 export function formDialog(title, fields, value, onsave, note) {
   const error = el('p', { class: 'error', role: 'alert', hidden: true }), ok = el('button', { class: 'btn main' }, '저장');
   let dirty = false;
-  const inputs = fields.map(([key, label, type, options]) => {
-    const t = type.replace('!', ''), need = type.endsWith('!');
-    const input = t === 'long' ? el('textarea', { name: key, rows: 5, maxlength: 20000 }) : t === 'pick' ? el('select', { name: key }, !need && el('option', { value: '' }, '고르지 않음'), options.map((o) => el('option', {}, o))) : el('input', { name: key, type: t === 'date' ? 'date' : t === 'password' ? 'password' : 'text', maxlength: 500, inputmode: t === 'url' ? 'url' : t === 'year' ? 'numeric' : null, autocomplete: 'off' });
+  const inputs = fields.map(([key, label, type, options], n) => {
+    const [t, size] = type.replace('!', '').split(' '), need = type.includes('!'), list = t === 'text' && options ? `list-${key}` : null;
+    const input = t === 'long' ? el('textarea', { name: key, rows: 5, maxlength: 300000 }) : t === 'pick' ? el('select', { name: key }, !need && el('option', { value: '' }, '고르지 않음'), options.map((o) => el('option', {}, o))) : el('input', { name: key, type: t === 'date' ? 'date' : t === 'password' ? 'password' : 'text', maxlength: 500, inputmode: t === 'num' ? 'decimal' : null, autocomplete: 'off', list });
     input.value = value[key] ?? (t === 'pick' && need ? options[0] : '');
     input.required = need;
-    return el('label', { class: 'field' }, el('span', {}, label), input);
+    return el('label', { class: `field ${size || ''}` }, el('span', {}, label), input, list && el('datalist', { id: list }, options.map((o) => el('option', { value: o }))));
   });
   const leave = () => { if (!dirty || confirm('저장하지 않은 내용이 사라집니다. 닫을까요?')) d.close(); };
   const form = el('form', { oninput: () => { dirty = true; }, onsubmit: async (e) => {
@@ -72,11 +73,29 @@ export function formDialog(title, fields, value, onsave, note) {
     error.hidden = true;
     ok.disabled = true;
     try { await onsave(Object.fromEntries(new FormData(form))); d.close(); } catch (err) { error.textContent = err.message; error.hidden = false; ok.disabled = false; }
-  } }, note && el('p', { class: 'warn' }, note), inputs, error, el('div', { class: 'actions' }, button('취소', leave, { class: 'btn' }), ok));
+  } }, note && el('p', { class: 'warn dim' }, note), el('div', { class: 'fields' }, inputs), error, el('div', { class: 'actions' }, button('취소', leave, { class: 'btn' }), ok));
   const d = dialog(title, form);
   d.addEventListener('cancel', (e) => { e.preventDefault(); leave(); });
   return d;
 }
+// 금액 칸: 적는 동안 쉼표를 넣고, 누르면 전체를 골라 바로 새로 적을 수 있습니다.
+export function amountInput(value, onchange, props = {}) {
+  const show = (v) => (v ? v.toLocaleString('ko-KR') : '');
+  const i = el('input', { inputmode: 'numeric', autocomplete: 'off', class: 'won', ...props, onfocus: () => setTimeout(() => { if (document.activeElement === i) i.select(); }), oninput: () => {
+    const right = i.value.slice(i.selectionStart).replace(/\D/g, '').length, v = amount(i.value);
+    i.value = v || /^0/.test(i.value) ? v.toLocaleString('ko-KR') : '';
+    let at = i.value.length;
+    for (let k = right; k > 0 && at > 0; at--) if (/\d/.test(i.value[at - 1])) k--;
+    i.setSelectionRange(at, at);
+    onchange(v);
+  } });
+  i.set = (v) => { i.value = show(v); };
+  i.set(value);
+  return i;
+}
+// 늘거나 준 금액과 비율
+export const gain = (n) => el('span', { class: Math.round(n) > 0 ? 'up' : Math.round(n) < 0 ? 'down' : '' }, `${n > 0 ? '+' : ''}${won(n)}`);
+export const rate = (r) => (r == null ? '-' : el('span', { class: tone(r * 100) }, pct(r * 100)));
 export function svg(tag, props = {}, ...children) {
   const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
   for (const [k, v] of Object.entries(props)) if (v != null && v !== false) node.setAttribute(k, v);

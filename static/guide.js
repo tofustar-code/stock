@@ -1,0 +1,81 @@
+// 투자전략: 계좌마다 담을 종목 표, 금리와 환율, 내 종목 점검, 나의 원칙, 가계부 연결
+import { S, draw, holds, live, money, saveBook, stampBar } from './app.js?v=2';
+import { dot, noBook, title } from './accounts.js?v=2';
+import { ask, button, el, formDialog, pct, toast, tone, won } from './common.js?v=2';
+import { SERVER } from './config.js?v=2';
+import { check, fxLevel, rateLevel, total, ymd } from './model.js?v=2';
+
+const flat = (x) => x.replace(/\s/g, '').toLowerCase(), dec = (v) => parseFloat(String(v).replace(/[^\d.]/g, '')) || 0;
+const itemOf = (name) => S.items.find((i) => flat(i.name) === flat(name));
+async function linkCode(renew) {
+  try { const { key } = await ask('linkCode', { renew }); await navigator.clipboard.writeText(`${SERVER}|${key}`); toast('연결 코드를 복사했습니다.'); } catch (e) { toast(e.status ? e.message : `복사하지 못했습니다. ${e.message}`); }
+}
+const linkCard = () => el('section', { class: 'card' }, el('h2', {}, '가계부와 연결'), el('p', { class: 'dim' }, '계좌 표에 적은 원금과 평가액을 가계부의 자산·연금에서 불러올 수 있습니다. 예수금과 은행 잔액은 보내지 않습니다. 복사한 코드를 가계부의 설정 > 주식투자전략 연결에 붙여 넣으세요. 다른 사람에게는 보내지 마세요.'),
+  el('div', { class: 'row' }, button('가계부 연결 코드 복사', () => linkCode(false), { class: 'btn small' }), button('코드 새로 만들기', () => { if (confirm('예전 코드로 연결한 가계부는 끊깁니다. 새로 만들까요?')) linkCode(true); }, { class: 'btn small' })));
+
+// 현금 목표와 견주기
+export function cashLine() {
+  const t = total(S.book.accounts), keep = S.book.limit.keep, now = t.sum ? t.cash / t.sum * 100 : 0, gap = t.sum * keep / 100 - t.cash;
+  return !t.sum ? `현금 목표 ${keep}%` : `현금 ${now.toFixed(1)}%, 목표 ${keep}%${Math.abs(gap) < 1 ? '와 같음' : `보다 ${won(Math.abs(gap))} ${gap > 0 ? '적음' : '많음'}`}`;
+}
+function editPlan(a) {
+  const b = S.book, names = [...new Set([...S.items.map((i) => i.name), ...Object.values(b.plan).flat()])].filter(Boolean);
+  formDialog(`${title(a)}에 담을 종목`, b.slots.map((s, i) => [`p${i}`, `${s.name || `${i + 1}번째 칸`} ${s.w}%`, 'text', names]), Object.fromEntries((b.plan[a.id] || []).map((v, i) => [`p${i}`, v])), async (v) => {
+    b.plan[a.id] = b.slots.map((s, i) => v[`p${i}`].trim()); saveBook(); draw();
+  }, '목록에서 고르거나 직접 적습니다. 담지 않을 칸은 비웁니다.');
+}
+function editSlots() {
+  const b = S.book, n = Math.min(20, b.slots.length + 2);
+  formDialog('칸 이름과 비중 고치기', Array.from({ length: n }, (_, i) => [[`n${i}`, `${i + 1}번째 칸`, 'text half'], [`w${i}`, '비중(%)', 'num half']]).flat(), Object.fromEntries(b.slots.flatMap((s, i) => [[`n${i}`, s.name], [`w${i}`, String(s.w)]])), async (v) => {
+    const keep = Array.from({ length: n }, (_, i) => i).filter((i) => v[`n${i}`].trim());
+    if (!keep.length) throw new Error('칸을 하나 이상 남겨 주세요.');
+    b.slots = keep.map((i) => ({ name: v[`n${i}`].trim(), w: Math.min(100, dec(v[`w${i}`])) }));
+    for (const id of Object.keys(b.plan)) b.plan[id] = keep.map((i) => b.plan[id][i] || '');
+    saveBook(); draw();
+  }, '이름을 지우면 그 칸에 적은 종목도 함께 없어집니다. 빈 줄에 적으면 칸이 늘어납니다.');
+}
+function editLimit() {
+  const l = S.book.limit;
+  formDialog('기준값 고치기', [['keep', '현금 목표(%)', 'num! half'], ['stop', '손절매: 산 값에서 내린 폭(%)', 'num! half'], ['t0', '고점에서 내린 폭 1단계(%)', 'num! half'], ['t1', '고점에서 내린 폭 2단계(%)', 'num! half'], ['f0', '달러 살 환율, 낮은 쪽(원)', 'num! half'], ['f1', '달러 살 환율, 높은 쪽(원)', 'num! half'],
+    ...[['u', '미국 국채'], ['k', '한국 국채']].flatMap(([c, n]) => ['안전', '경계', '위험'].map((x, i) => [`${c}${i}`, `${n} ${x}(%)`, 'num! third']))],
+  { keep: l.keep, stop: l.stop, t0: l.trail[0], t1: l.trail[1], f0: l.fx[0], f1: l.fx[1], u0: l.us[0], u1: l.us[1], u2: l.us[2], k0: l.kr[0], k1: l.kr[1], k2: l.kr[2] }, async (v) => {
+    const n = (...k) => k.map((x) => dec(v[x])), up = (a, name) => { if (a.some((x, i) => !x || a[i - 1] > x)) throw new Error(`${name}은 작은 값부터 차례로 적어 주세요.`); return a; };
+    const next = { keep: Math.min(100, dec(v.keep)), stop: Math.min(100, dec(v.stop)), trail: up(n('t0', 't1'), '고점에서 내린 폭'), fx: up(n('f0', 'f1'), '달러 살 환율'), us: up(n('u0', 'u1', 'u2'), '미국 국채 기준'), kr: up(n('k0', 'k1', 'k2'), '한국 국채 기준') };
+    S.book.limit = next; saveBook(); draw();
+  });
+}
+function planCard() {
+  const b = S.book, list = b.accounts.filter((a) => a.kind !== 'cash'), w = Math.round(b.slots.reduce((a, s) => a + s.w, 0) * 100) / 100;
+  const note = el('input', { value: b.note, maxlength: 200, 'aria-label': '표에 붙인 메모', placeholder: '메모', oninput: () => { b.note = note.value; saveBook(); } });
+  return el('section', { class: 'card book' }, el('div', { class: 'head' }, el('h2', {}, '계좌마다 담을 종목'), button('칸과 비중 고치기', editSlots, { class: 'btn small' })), note,
+    el('p', { class: w > 100 ? 'late' : 'dim' }, `비중 합계 ${w}%${w > 100 ? '. 100%를 넘었습니다' : ''}. ${cashLine()}`),
+    el('div', { class: 'scroll' }, el('table', { class: 'slots' }, el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, '계좌'), b.slots.map((s) => el('th', { scope: 'col' }, s.name, el('b', {}, `${s.w}%`))), el('th'))),
+      el('tbody', {}, list.map((a) => { const p = b.plan[a.id] || []; return el('tr', {}, el('th', { scope: 'row' }, el('b', {}, title(a)), a.no && el('small', {}, a.no), a.end && el('i', { class: 'mark' }, '정리할 계좌')),
+        b.slots.map((s, i) => el('td', { class: p[i] ? '' : 'empty', 'data-k': `${s.name} ${s.w}%` }, p[i] && el('span', { class: `pick ${itemOf(p[i])?.group || ''}` }, p[i]))), el('td', { class: 'act' }, button('고치기', () => editPlan(a), { class: 'btn small', 'aria-label': `${title(a)}에 담을 종목 고치기` }))); })))));
+}
+function rateCard() {
+  const b = S.book, l = b.limit, badge = (x) => x && el('b', { class: `level ${x[1]}` }, x[0]);
+  const line = (key, name) => {
+    const at = el('small', {}), out = el('span'), show = () => { const r = b.rates[key]; at.textContent = `안전 ${l[key][0]}%, 경계 ${l[key][1]}%, 위험 ${l[key][2]}%${r?.at ? ` · ${dot(r.at)} 적음` : ''}`; out.replaceChildren(badge(rateLevel(r?.v, l[key])) || ''); };
+    const input = el('input', { inputmode: 'decimal', autocomplete: 'off', placeholder: '예: 4.25', 'aria-label': `${name} 금리(%)`, value: b.rates[key]?.v ?? '', onfocus: () => input.select(), oninput: () => { const v = dec(input.value); if (v) b.rates[key] = { v, at: ymd() }; else delete b.rates[key]; show(); saveBook(); } });
+    show();
+    return el('li', {}, el('div', {}, el('b', {}, name), at), el('label', {}, input, '%'), out);
+  };
+  return el('section', { class: 'card' }, el('div', { class: 'head' }, el('h2', {}, '금리와 환율'), button('기준값 고치기', editLimit, { class: 'btn small' })),
+    el('ul', { class: 'rates' }, line('us', '미국 국채 10년'), line('kr', '한국 국채 10년'),
+      el('li', {}, el('div', {}, el('b', {}, '원/달러 환율'), el('small', {}, `달러 살 때 ${l.fx[0].toLocaleString('ko-KR')}~${l.fx[1].toLocaleString('ko-KR')}원`)), el('span', { class: 'fxnow' }, S.fx ? `${S.fx.toLocaleString('ko-KR')}원` : '없음'), el('span', {}, badge(fxLevel(S.fx, l.fx))))),
+    el('p', { class: 'dim' }, '금리는 직접 적고, 환율은 시세와 함께 저절로 들어옵니다.'));
+}
+function checkCard() {
+  const l = S.book.limit, list = live().map((i) => { const h = holds(i), n = h.reduce((a, x) => a + x[1], 0); return { i, own: n > 0, ...check(i.series, n ? h.reduce((a, x) => a + x[1] * x[2], 0) / n : 0, l) }; }).sort((a, b) => b.own - a.own);
+  const cell = (k, v) => el('td', { 'data-k': k, class: v == null ? 'dim' : tone(v) }, v == null ? '-' : pct(v));
+  return el('section', { class: 'card' }, el('h2', {}, '내 기준으로 종목 보기'), el('p', { class: 'dim' }, `시세 화면에 보유 기록을 적은 종목이 위에 나옵니다. 산 값보다 ${l.stop}% 이상, 고점보다 ${l.trail[0]}%나 ${l.trail[1]}% 이상 내렸거나 마지막 거래일에 50일선을 넘나들면 이름 아래에 표시합니다. 고점은 최근 1년의 가장 높은 종가입니다. 매매 권유가 아닙니다.`),
+    list.length ? el('div', { class: 'scroll' }, el('table', { class: 'check' }, el('thead', {}, el('tr', {}, ['종목', '지금 값', '산 값보다', '고점보다', '50일선보다'].map((t) => el('th', { scope: 'col' }, t)))), el('tbody', {}, list.map((r) => el('tr', { class: r.i.group }, el('th', { scope: 'row' }, el('a', { href: `#market/${r.i.id}` }, r.i.name), r.own && el('small', {}, '보유'), r.marks.map((m) => el('i', { class: 'mark' }, m))), el('td', { class: 'price1' }, money(r.i, r.i.price)), cell('산 값보다', r.buy), cell('고점보다', r.high), cell('50일선보다', r.line)))))) : el('p', { class: 'dim' }, '아직 받은 시세가 없습니다.'));
+}
+export function guide(view) {
+  const b = S.book, page = (...x) => view.replaceChildren(el('div', { class: 'wrap page stack' }, el('div', { class: 'title' }, el('h1', {}, '투자전략'), stampBar()), ...x));
+  if (!b) { page(noBook(), linkCard()); return; }
+  page(planCard(), el('div', { class: 'halves' }, rateCard(),
+    el('section', { class: 'card' }, el('div', { class: 'head' }, el('h2', {}, '나의 원칙'), button('고치기', () => formDialog('나의 원칙', [['rules', '한 줄에 하나씩 적습니다', 'long']], { rules: b.rules.join('\n') }, async (v) => { b.rules = v.rules.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 30); saveBook(); draw(); }), { class: 'btn small' })), b.rules.length ? el('ol', { class: 'rules' }, b.rules.map((r) => el('li', {}, r))) : el('p', { class: 'dim' }, '아직 적은 원칙이 없습니다.'))),
+  checkCard(), el('p', {}, el('a', { href: '#calc/qty' }, '금액을 정해 종목별 수량 계산하기')), linkCard());
+}

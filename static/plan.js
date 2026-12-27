@@ -1,8 +1,7 @@
-// 투자전략과 적립 계산기. 정해진 규칙으로 계산하며 규칙은 아래 PRESET, SHORT, CAP에서 바꿉니다.
-import { G, S, live, save, stampBar, usd } from './app.js';
-import { lineChart } from './chart.js';
-import { ask, button, el, short, toast, won } from './common.js';
-import { SERVER } from './config.js';
+// 계산기: 금액으로 종목별 수량 나누기, 적립 계산. 정해진 규칙으로 계산하며 규칙은 아래 PRESET, SHORT, CAP에서 바꿉니다.
+import { G, S, live, save, stampBar, usd } from './app.js?v=2';
+import { lineChart } from './chart.js?v=2';
+import { button, el, short, won } from './common.js?v=2';
 
 const PRESET = { // 그룹별 목표 비율(%). 나머지는 현금
   safe: { name: '안정형', krStock: 10, usStock: 5, krEtf: 35, usEtf: 30 },
@@ -33,10 +32,7 @@ function checks(s, p) {
   out.push([0, `한 종목은 ${CAP}%를 넘지 않게 나눴습니다.`]);
   return out;
 }
-async function linkCode(renew) {
-  try { const { key } = await ask('linkCode', { renew }); await navigator.clipboard.writeText(`${SERVER}|${key}`); toast('연결 코드를 복사했습니다.'); } catch (e) { toast(e.status ? e.message : `복사하지 못했습니다. ${e.message}`); }
-}
-export function strategy(view) {
+export function quantity(view, tabs) {
   const s = (S.settings.strat ||= { risk: 'mid', term: 'long', w: weights('mid', 'long'), ex: [], amount: 10000000 }), out = el('div', { class: 'result' }), table = el('tbody'), cash = el('p', { class: 'left', role: 'status' });
   // 가계부에서 '남은 현금으로 투자전략 짜 보기'를 눌렀을 때 넘어온 금액
   try { const n = +localStorage.getItem('stock-amount'); localStorage.removeItem('stock-amount'); if (n > 0) { s.amount = Math.min(1e11, Math.floor(n)); save(); } } catch { /* 저장소를 쓸 수 없는 브라우저 */ }
@@ -60,19 +56,17 @@ export function strategy(view) {
     table.replaceChildren(...p.rows.map((r) => el('tr', { class: r.i.group }, el('td', {}, el('label', { class: 'use' }, el('input', { type: 'checkbox', checked: !s.ex.includes(r.i.id), 'data-i': r.i.id, onchange: (e) => { s.ex = e.target.checked ? s.ex.filter((x) => x !== r.i.id) : [...s.ex, r.i.id]; paint(); table.querySelector(`[data-i="${CSS.escape(r.i.id)}"]`)?.focus(); save(); } }), el('i'), r.i.name, S.settings.fav.includes(r.i.id) && ' ★')),
       el('td', {}, `${r.w.toFixed(1)}%`), el('td', {}, won(r.unit)), el('td', {}, el('b', {}, `${r.qty.toLocaleString('ko-KR')}주`)), el('td', {}, won(r.cost)))));
   }
-  view.replaceChildren(el('div', { class: 'wrap page' }, el('div', { class: 'title' }, el('h1', {}, '투자전략'), stampBar()), el('div', { class: 'plan' }, form, out),
-    el('section', { class: 'card' }, el('h2', {}, '종목별 수량'), el('p', { class: 'dim' }, '체크를 끄면 그 종목을 빼고 다시 나눕니다. 미국 종목은 지금 환율로 바꿔 계산했습니다.'), el('div', { class: 'scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ['종목', '목표 비중', '한 주 가격', '수량', '금액'].map((t) => el('th', {}, t)))), table)),
-    el('section', { class: 'card' }, el('h2', {}, '가계부와 연결'), el('p', { class: 'dim' }, '시세 화면에 적은 보유 기록의 평가 금액을 가계부 자산에 더합니다. 복사한 코드를 가계부의 설정 > 주식투자전략 연결에 붙여 넣으세요. 다른 사람에게는 보내지 마세요.'),
-      el('div', { class: 'row' }, button('가계부 연결 코드 복사', () => linkCode(false), { class: 'btn small' }), button('코드 새로 만들기', () => { if (confirm('예전 코드로 연결한 가계부는 끊깁니다. 새로 만들까요?')) linkCode(true); }, { class: 'btn small' }))))));
+  view.replaceChildren(el('div', { class: 'wrap page' }, el('div', { class: 'title' }, el('h1', {}, '계산기'), stampBar()), tabs, el('div', { class: 'plan' }, form, out),
+    el('section', { class: 'card' }, el('h2', {}, '종목별 수량'), el('p', { class: 'dim' }, '체크를 끄면 그 종목을 빼고 다시 나눕니다. 미국 종목은 지금 환율로 바꿔 계산했습니다.'), el('div', { class: 'scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ['종목', '목표 비중', '한 주 가격', '수량', '금액'].map((t) => el('th', {}, t)))), table)))));
   paint();
 }
 
 const kept = { month: 300000, year: 20, rate: 5 };
-export function calc(view) {
+export function saving(view, tabs) {
   const box = el('div', { class: 'chart', id: 'grow', tabindex: 0, role: 'img' }), out = el('div', { class: 'result' }), body = el('tbody'), total = el('p', { class: 'big', role: 'status' }), lab = el('p', { class: 'dim' }), split = el('p');
   const range = (key, label, min, max, step, fmt) => { const o = el('output', {}, fmt(kept[key])); return el('label', { class: 'field slide' }, el('span', {}, label, o), el('input', { type: 'range', min, max, step, value: kept[key], oninput: (e) => { kept[key] = +e.target.value; o.textContent = fmt(kept[key]); paint(); } })); };
   out.append(lab, total, split, el('ul', { class: 'legend' }, el('li', { class: 'usStock' }, el('i'), '예상 평가금액'), el('li', { class: 'cash' }, el('i'), '넣은 원금')), box, el('details', {}, el('summary', {}, '연도별 표로 보기'), el('div', { class: 'scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ['기간', '넣은 원금', '예상 수익', '예상 평가금액'].map((t) => el('th', {}, t)))), body))));
-  view.replaceChildren(el('div', { class: 'wrap page' }, el('div', { class: 'title' }, el('h1', {}, '적립 계산기')), el('div', { class: 'plan' }, el('div', { class: 'card form' }, range('month', '매달 넣을 금액', 50000, 3000000, 50000, won), range('year', '기간', 1, 40, 1, (v) => `${v}년`), range('rate', '연 수익률 가정', 0, 12, 0.5, (v) => `${v}%`),
+  view.replaceChildren(el('div', { class: 'wrap page' }, el('div', { class: 'title' }, el('h1', {}, '계산기')), tabs, el('div', { class: 'plan' }, el('div', { class: 'card form' }, range('month', '매달 넣을 금액', 50000, 3000000, 50000, won), range('year', '기간', 1, 40, 1, (v) => `${v}년`), range('rate', '연 수익률 가정', 0, 12, 0.5, (v) => `${v}%`),
     el('p', { class: 'dim' }, '수익률은 직접 정한 가정값입니다. 매달 말 납입, 월 복리로 계산하며 세금과 수수료, 물가는 반영하지 않습니다.')), out)));
   function paint() {
     const { month: m, year: y } = kept, r = kept.rate / 1200, val = [0], pri = [0];
