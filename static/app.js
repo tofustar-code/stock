@@ -1,13 +1,21 @@
 // 에스비 증권: 로그인, 첫 화면(계좌), 시세, 뉴스. 고치면 HTML과 모든 import의 ?v=를 같은 새 숫자로 바꿉니다.
-import { accounts, dailyPage, dot } from './accounts.js?v=4';
-import { hills, lineChart, spark } from './chart.js?v=4';
-import { $, ask, button, el, formDialog, gain as diff, pct, rate, session, toast, tone, when, won } from './common.js?v=4';
-import { cashLine, guide } from './guide.js?v=4';
-import { total, ymd } from './model.js?v=4';
-import { quantity, saving as grow } from './plan.js?v=4';
+import { accounts, dailyPage, dot } from './accounts.js?v=5';
+import { hills, lineChart, spark } from './chart.js?v=5';
+import { $, ask, button, el, formDialog, gain as diff, pct, rate, session, toast, tone, when, won } from './common.js?v=5';
+import { cashLine, checkPage, guide, linkPage } from './guide.js?v=5';
+import { total, ymd } from './model.js?v=5';
+import { quantity, saving as grow } from './plan.js?v=5';
 
 export const G = { krStock: ['국내 개별주', 'kr'], usStock: ['미국 개별주', 'us'], krEtf: ['국내 ETF', 'kr'], usEtf: ['미국 ETF', 'us'] };
-const PAGES = { home: ['계좌', home], daily: ['일자별', (at) => dailyPage(view, at)], strategy: ['투자전략', () => guide(view)], market: ['시세', market], news: ['뉴스', news], calc: ['계산기', calc] };
+const PAGES = { home, daily: (at) => dailyPage(view, at), link: () => linkPage(view), market, check: () => checkPage(view), strategy: () => guide(view), calc, news };
+// 메뉴: [이름, 주소, 하위 메뉴]. 위쪽 메뉴는 휴대폰 아래쪽에 한 줄로 들어가게 다섯 개까지만 둡니다.
+const MENU = [
+  ['계좌', 'home', [['현황', 'home'], ['일자별', 'daily'], ['가계부 연결', 'link']]],
+  ['시세', 'market'],
+  ['종목 점검', 'check'],
+  ['투자전략', 'strategy', [['내 전략', 'strategy'], ['수량 계산', 'calc/qty'], ['적립 계산', 'calc/grow']]],
+  ['뉴스', 'news'],
+];
 const view = $('#view'), ui = { sel: '', tab: 'all', q: '', sort: 'base', days: 65, news: 'market' }, papers = {};
 export const S = { items: [], settings: {}, fx: 0, version: 0, book: null, days: [] };
 let q = null, page = '';
@@ -72,7 +80,7 @@ async function refresh(force) {
   try { put((await ask('quotes', { force })).quotes); } catch (e) { if (e.status !== 401) toast(`시세를 새로 받지 못했습니다. ${e.message}`); }
   busy = false;
   // 글을 쓰는 중이면 화면을 다시 그리지 않습니다
-  if (session.get() && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) && ['home', 'market', 'strategy', 'calc'].includes(page) && !$('dialog[open]')) draw(); else document.querySelectorAll('.reload').forEach((b) => { b.disabled = false; b.textContent = '새로 받기'; });
+  if (session.get() && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) && ['home', 'market', 'check', 'strategy', 'calc'].includes(page) && !$('dialog[open]')) draw(); else document.querySelectorAll('.reload').forEach((b) => { b.disabled = false; b.textContent = '새로 받기'; });
 }
 setInterval(() => { if (session.get() && q && !document.hidden && Date.now() - q.at > 5 * 60000) refresh(); }, 60000);
 export function stampBar() {
@@ -214,26 +222,36 @@ function news() {
 
 // ---------- 계산기 ----------
 function calc(tab) {
-  const now = tab === 'grow' ? 'grow' : 'qty', tabs = el('div', { class: 'seg tabs', role: 'group', 'aria-label': '계산기 종류' }, [['qty', '종목별 수량'], ['grow', '적립']].map(([k, n]) => button(n, () => { location.hash = `calc/${k}`; }, { 'aria-pressed': String(k === now) })));
-  (now === 'grow' ? grow : quantity)(view, tabs);
+  (tab === 'grow' ? grow : quantity)(view);
 }
 
 // ---------- 화면 이동 ----------
+const menuLink = ([name, to]) => el('a', { href: `#${to}` }, name);
+// 지금 화면을 위쪽 메뉴와 하위 메뉴에 표시하고 제목을 돌려줍니다
+function paintMenu(now) {
+  const top = MENU.find(([, to, sub]) => to === now || sub?.some((x) => x[1] === now)), sub = $('#sub'), list = top[2];
+  const mark = (nav, to, value) => nav.querySelectorAll('a').forEach((a) => (a.hash === `#${to}` ? a.setAttribute('aria-current', value) : a.removeAttribute('aria-current')));
+  mark($('#nav'), top[1], top[1] === now ? 'page' : 'true');
+  sub.hidden = !list;
+  if (list && sub.dataset.of !== top[0]) { sub.dataset.of = top[0]; sub.setAttribute('aria-label', `${top[0]} 하위 메뉴`); sub.replaceChildren(el('div', { class: 'wrap' }, list.map(menuLink))); }
+  mark(sub, now, 'page');
+  return list?.find((x) => x[1] === now)[0] || top[0];
+}
 export function draw() {
-  // 가계부에서 '남은 현금으로 투자전략 짜 보기'를 누르면 #strategy로 옵니다. 금액 계산은 계산기에 있습니다.
+  // 가계부에서 '남은 현금으로 투자전략 짜 보기'를 누르면 #strategy로 옵니다. 금액 계산은 투자전략 > 수량 계산에 있습니다.
   try { if (location.hash === '#strategy' && localStorage.getItem('stock-amount')) history.replaceState(null, '', '#calc/qty'); } catch { /* 저장소를 쓸 수 없는 브라우저 */ }
   const [p, id] = location.hash.slice(1).split('/');
-  page = PAGES[p] ? p : 'home';
+  page = Object.hasOwn(PAGES, p) ? p : 'home';
   if (id && S.items.some((i) => i.id === id)) ui.sel = id;
-  document.title = page === 'home' ? '에스비 증권' : `${PAGES[page][0]} | 에스비 증권`;
-  $('#nav').querySelectorAll('a').forEach((a) => (a.hash === `#${page}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  const name = paintMenu(page === 'calc' ? `calc/${id === 'grow' ? 'grow' : 'qty'}` : page);
+  document.title = page === 'home' ? '에스비 증권' : `${name} | 에스비 증권`;
   saved.show = () => {};
-  PAGES[page][1](page === 'home' ? undefined : id);
+  PAGES[page](page === 'home' ? undefined : id);
 }
 addEventListener('hashchange', () => { if (q) { draw(); scrollTo(0, 0); } });
 let wide = innerWidth;
 addEventListener('resize', () => { if (q && innerWidth !== wide) { wide = innerWidth; clearTimeout(draw.t); draw.t = setTimeout(() => { if (!/INPUT|TEXTAREA/.test(document.activeElement?.tagName) && !$('dialog[open]')) draw(); }, 200); } });
-$('#nav').append(...Object.entries(PAGES).map(([k, v]) => el('a', { href: `#${k}` }, v[0])));
+$('#nav').append(...MENU.map(menuLink));
 
 function open(s) { take(s); $('#login').hidden = true; $('#app').hidden = false; draw(); if (Date.now() - q.at > 60000) refresh(); }
 session.ended = () => { session.set(''); q = null; setting.stop(); table.stop(); document.querySelectorAll('dialog').forEach((d) => d.remove()); view.replaceChildren(); $('#app').hidden = true; $('#login').hidden = false; };

@@ -1,5 +1,5 @@
 // 선 그래프: 손가락, 마우스, 화살표 키로 값을 짚어 볼 수 있습니다.
-import { el, svg } from './common.js?v=4';
+import { el, svg } from './common.js?v=5';
 function ticks(lo, hi, n) {
   const raw = (hi - lo) / n || 1, p = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map((m) => m * p).find((s) => s >= raw * 0.999), out = [];
   for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + step * 1e-6; v += step) out.push(+v.toPrecision(12));
