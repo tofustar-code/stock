@@ -1,6 +1,6 @@
 // 화면이 함께 쓰는 기능
-import { amount } from './model.js?v=6';
-import { SERVER } from './config.js?v=6';
+import { amount } from './model.js?v=7';
+import { SERVER } from './config.js?v=7';
 // 조금 오래된 브라우저(2022년 이전)에는 없는 기능을 채웁니다.
 AbortSignal.timeout ??= (ms) => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; };
 export const $ = (sel, root = document) => root.querySelector(sel);
@@ -21,23 +21,47 @@ export function el(tag, props = {}, ...children) {
 }
 export const button = (label, onclick, props = {}) => el('button', { type: 'button', onclick, ...props }, label);
 
-const READ = new Set(['state', 'quotes', 'news']), KEY = 'stock-admin', wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const READ = new Set(['state', 'quotes', 'news']), OPEN = new Set(['login', 'resume', 'logout']), KEY = 'stock-admin', wait = (ms) => new Promise((r) => setTimeout(r, ms));
 export const session = { get: () => sessionStorage.getItem(KEY) || '', set: (v) => (v ? sessionStorage.setItem(KEY, v) : sessionStorage.removeItem(KEY)), ended: () => {} };
+// 이 기기에서 자동 로그인: 비밀번호가 아니라 서버가 이 기기에 준 열쇠를 둡니다. 저장소를 막아 둔 브라우저에서는 쓰지 않습니다.
+const KEEP = 'stock-keep';
+export const keep = {
+  get: () => { try { return localStorage.getItem(KEEP) || ''; } catch { return ''; } },
+  set: (v) => { try { if (v) localStorage.setItem(KEEP, v); else localStorage.removeItem(KEEP); return true; } catch { return false; } },
+};
+let resuming;
+// 여러 요청이 한꺼번에 끊겨도 한 번만 다시 로그인합니다
+export function resume() {
+  const key = keep.get();
+  return (resuming ||= ask('resume', { keep: key }).then((r) => {
+    if (keep.get() !== key) throw Object.assign(new Error('로그아웃했습니다.'), { status: 401 }); // 기다리는 동안 로그아웃함
+    session.set(r.admin);
+    return r.state;
+  }).catch((e) => { if (e.status === 401 && keep.get() === key) keep.set(''); throw e; }).finally(() => { resuming = null; }));
+}
 function device() {
   const ua = navigator.userAgent;
   return `${/Windows/.test(ua) ? 'Windows PC' : /Android/.test(ua) ? '안드로이드' : /iPhone|iPad/.test(ua) ? '아이폰·아이패드' : '기타 기기'} ${/Edg\//.test(ua) ? 'Edge' : /Whale\//.test(ua) ? '웨일' : /Chrome/.test(ua) ? 'Chrome' : '브라우저'}`;
 }
 export async function ask(action, body = {}) {
   if (!SERVER) throw new Error('아직 서버 주소가 없습니다. 설치 안내에 따라 config.js에 주소를 넣어 주세요.');
-  for (let left = READ.has(action) ? 2 : 0; ; left--) {
+  for (let left = READ.has(action) ? 2 : 0, again = false; ; left--) {
+    const sent = session.get();
     let data;
     try {
-      data = await (await fetch(SERVER, { method: 'POST', body: JSON.stringify({ action, admin: session.get(), body: action === 'login' ? { ...body, device: device() } : body }), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(READ.has(action) ? 40000 : 60000) })).json();
+      data = await (await fetch(SERVER, { method: 'POST', body: JSON.stringify({ action, admin: sent, body: action === 'login' ? { ...body, device: device() } : body }), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(READ.has(action) ? 40000 : 60000) })).json();
     } catch {
       if (left > 0) { await wait(900); continue; }
       throw new Error('서버에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.');
     }
-    if (data.error) { if (data.status === 401 && action !== 'login') session.ended(); throw Object.assign(new Error(data.error), { status: data.status }); }
+    // 오래 쉬어 로그인이 끊겼으면 자동 로그인으로 잇고 같은 요청을 다시 보냅니다(끊긴 요청은 서버에서 처리되지 않았습니다)
+    if (data.status === 401 && !OPEN.has(action) && !again && keep.get()) {
+      again = true;
+      if (session.get() === sent) try { await resume(); } catch (e) { if (e.status === 401) session.ended(e.message); throw e; }
+      left++;
+      continue;
+    }
+    if (data.error) { if (data.status === 401 && !OPEN.has(action)) session.ended(); throw Object.assign(new Error(data.error), { status: data.status }); }
     return data;
   }
 }

@@ -1,11 +1,11 @@
 // 에스비 증권: 로그인, 메뉴, 계좌, 시세, 뉴스. 첫 화면(이 종목 집중 탐구)은 focus.js에 있습니다. 고치면 HTML과 모든 import의 ?v=를 같은 새 숫자로 바꿉니다.
-import { accounts, dailyPage, dot } from './accounts.js?v=6';
-import { hills, lineChart, spark } from './chart.js?v=6';
-import { $, ask, button, el, formDialog, gain as diff, pct, rate, session, toast, tone, when, won } from './common.js?v=6';
-import { checkPage, focusPage } from './focus.js?v=6';
-import { cashLine, guide, linkPage } from './guide.js?v=6';
-import { total, ymd } from './model.js?v=6';
-import { quantity, saving as grow } from './plan.js?v=6';
+import { accounts, dailyPage, dot } from './accounts.js?v=7';
+import { hills, lineChart, spark } from './chart.js?v=7';
+import { $, ask, button, el, formDialog, gain as diff, keep, pct, rate, resume, session, toast, tone, when, won } from './common.js?v=7';
+import { checkPage, focusPage } from './focus.js?v=7';
+import { cashLine, guide, linkPage } from './guide.js?v=7';
+import { total, ymd } from './model.js?v=7';
+import { quantity, saving as grow } from './plan.js?v=7';
 
 export const G = { krStock: ['국내 개별주', 'kr'], usStock: ['미국 개별주', 'us'], krEtf: ['국내 ETF', 'kr'], usEtf: ['미국 ETF', 'us'] };
 const PAGES = { home: () => focusPage(view), account, daily: (at) => dailyPage(view, at), link: () => linkPage(view), market, check: () => checkPage(view), strategy: () => guide(view), calc, news };
@@ -257,13 +257,17 @@ addEventListener('resize', () => { if (q && innerWidth !== wide) { wide = innerW
 $('#nav').append(...MENU.map(menuLink));
 
 function open(s) { take(s); $('#login').hidden = true; $('#app').hidden = false; draw(); if (Date.now() - q.at > 60000) refresh(); }
-session.ended = () => { session.set(''); q = null; setting.stop(); table.stop(); document.querySelectorAll('dialog').forEach((d) => d.remove()); view.replaceChildren(); $('#app').hidden = true; $('#login').hidden = false; };
-$('#logout').addEventListener('click', async () => { try { await settle(); } catch (e) { if (!confirm(`${e.message}\n그래도 로그아웃할까요?`)) return; } ask('logout').catch(() => {}); session.ended(); });
+session.ended = (why) => { const err = $('#login .error'); err.textContent = why || ''; err.hidden = !why; session.set(''); q = null; setting.stop(); table.stop(); document.querySelectorAll('dialog').forEach((d) => d.remove()); view.replaceChildren(); $('#app').hidden = true; $('#login').hidden = false; };
+$('#logout').addEventListener('click', async () => { try { await settle(); } catch (e) { if (!confirm(`${e.message}\n그래도 로그아웃할까요?`)) return; } ask('logout', { keep: keep.get() }).catch(() => {}); keep.set(''); session.ended(); });
 $('#login').addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = e.target, b = $('button', f), err = $('.error', f);
   err.hidden = true; b.disabled = true; b.textContent = '확인하는 중';
-  try { const r = await ask('login', { password: f.password.value }); session.set(r.admin); f.reset(); open(r.state); } catch (x) { err.textContent = x.message; err.hidden = false; }
+  try {
+    const want = f.keep.checked, r = await ask('login', { password: f.password.value, keep: want });
+    session.set(r.admin); f.reset(); open(r.state);
+    if (want && !(r.keep && keep.set(r.keep))) toast(r.keep ? '이 브라우저가 저장을 막고 있어 자동 로그인을 켜지 못했습니다.' : '서버 코드가 예전 버전이라 자동 로그인을 켜지 못했습니다. Code.gs를 새 버전으로 배포해 주세요.');
+  } catch (x) { err.textContent = x.message; err.hidden = false; }
   b.disabled = false; b.textContent = '로그인';
 });
-if (session.get()) { const b = $('#login button'); b.disabled = true; b.textContent = '여는 중'; ask('state').then(open).catch((x) => { if (x.status !== 401) { $('#login .error').textContent = x.message; $('#login .error').hidden = false; } }).finally(() => { b.disabled = false; b.textContent = '로그인'; }); }
+if (session.get() || keep.get()) { const b = $('#login button'); b.disabled = true; b.textContent = session.get() ? '여는 중' : '자동 로그인하는 중'; (session.get() ? ask('state') : resume()).then(open).catch((x) => { if (x.status !== 401 || !session.get()) { $('#login .error').textContent = x.message; $('#login .error').hidden = false; } }).finally(() => { b.disabled = false; b.textContent = '로그인'; }); }

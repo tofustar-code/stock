@@ -1,9 +1,9 @@
 // 투자전략(계좌마다 담을 종목 표, 금리와 환율, 나의 원칙), 가계부 연결
-import { S, draw, held, saveBook, stampBar } from './app.js?v=6';
-import { dot, flat, linkName, noBook, title } from './accounts.js?v=6';
-import { ask, button, el, formDialog, toast, won } from './common.js?v=6';
-import { SERVER } from './config.js?v=6';
-import { fxLevel, rateLevel, total, ymd } from './model.js?v=6';
+import { S, draw, held, saveBook, stampBar } from './app.js?v=7';
+import { dot, flat, linkName, noBook, title } from './accounts.js?v=7';
+import { ask, button, el, formDialog, toast, won } from './common.js?v=7';
+import { SERVER } from './config.js?v=7';
+import { fxLevel, rateLevel, total, ymd } from './model.js?v=7';
 
 const dec = (v) => parseFloat(String(v).replace(/[^\d.]/g, '')) || 0;
 const itemOf = (name) => S.items.find((i) => flat(i.name) === flat(name));

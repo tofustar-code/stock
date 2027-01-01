@@ -12,11 +12,11 @@
 <link rel="apple-touch-icon" href="static/icon-192.png">
 <meta name="apple-mobile-web-app-title" content="에스비 증권">
 <link rel="manifest" href="static/manifest.webmanifest">
-<script defer src="static/install.js?v=6"></script>
+<script defer src="static/install.js?v=7"></script>
 <link rel="preconnect" href="https://script.google.com" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="static/style.css?v=6">
-<script type="module" src="static/app.js?v=6"></script>
+<link rel="stylesheet" href="static/style.css?v=7">
+<script type="module" src="static/app.js?v=7"></script>
 </head>
 <body>
 <form class="gate" id="login">
@@ -26,6 +26,7 @@
     <p>관리자 비밀번호로 들어갑니다.</p>
     <input name="username" autocomplete="username" value="에스비 증권" hidden>
     <label class="field"><span>관리자 비밀번호</span><input name="password" type="password" autocomplete="current-password" required></label>
+    <label class="stay"><input name="keep" type="checkbox"><span>이 기기에서 자동 로그인<small>내 기기에서만 켜세요. 로그아웃하거나 90일 동안 쓰지 않으면 풀립니다.</small></span></label>
     <p class="error" role="alert" hidden></p>
     <button class="btn main">로그인</button>
     <button type="button" class="btn" data-install hidden>앱 설치</button>

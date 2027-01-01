@@ -1,12 +1,12 @@
 // 종목점검: 첫 화면 '이 종목 집중 탐구'(적합도 상위 세 종목)와 '내 기준으로 종목 보기'(적합도순 표)
 // 점수 배분은 model.js의 FIT에서 바꿉니다. 사용자가 적은 전략과 기준, 받은 시세만으로 계산합니다.
-import { G, S, back, getNews, groupLines, holds, live, money, newsRow, showNews, stampBar, usd } from './app.js?v=6';
-import { flat, noBook, title } from './accounts.js?v=6';
-import { hills, lineChart } from './chart.js?v=6';
-import { button, el, pct, tone, won } from './common.js?v=6';
-import { editLimit } from './guide.js?v=6';
-import { FIT, average, check, fit, swing } from './model.js?v=6';
-import { strategy } from './plan.js?v=6';
+import { G, S, back, getNews, groupLines, holds, live, money, newsRow, showNews, stampBar, usd } from './app.js?v=7';
+import { flat, noBook, title } from './accounts.js?v=7';
+import { hills, lineChart } from './chart.js?v=7';
+import { button, el, pct, tone, won } from './common.js?v=7';
+import { editLimit } from './guide.js?v=7';
+import { FIT, average, check, fit, swing } from './model.js?v=7';
+import { strategy } from './plan.js?v=7';
 
 const PICKS = 3;
 // 종목마다 기준과 견주고 적합도를 매겨 높은 순으로 늘어놓습니다
