@@ -1,7 +1,7 @@
 // 투자전략의 수량 계산과 적립 계산: 금액으로 종목별 수량 나누기, 적립 계산. 정해진 규칙으로 계산하며 규칙은 아래 PRESET, SHORT, CAP에서 바꿉니다.
-import { G, S, live, save, stampBar, usd } from './app.js?v=5';
-import { lineChart } from './chart.js?v=5';
-import { button, el, short, won } from './common.js?v=5';
+import { G, S, live, save, stampBar, usd } from './app.js?v=6';
+import { lineChart } from './chart.js?v=6';
+import { button, el, short, won } from './common.js?v=6';
 
 const PRESET = { // 그룹별 목표 비율(%). 나머지는 현금
   safe: { name: '안정형', krStock: 10, usStock: 5, krEtf: 35, usEtf: 30 },
@@ -32,8 +32,10 @@ function checks(s, p) {
   out.push([0, `한 종목은 ${CAP}%를 넘지 않게 나눴습니다.`]);
   return out;
 }
+// 아직 정하지 않았으면 균형형으로 봅니다
+export const strategy = () => S.settings.strat || { risk: 'mid', term: 'long', w: weights('mid', 'long'), ex: [], amount: 10000000 };
 export function quantity(view) {
-  const s = (S.settings.strat ||= { risk: 'mid', term: 'long', w: weights('mid', 'long'), ex: [], amount: 10000000 }), out = el('div', { class: 'result' }), table = el('tbody'), cash = el('p', { class: 'left', role: 'status' });
+  const s = (S.settings.strat ||= strategy()), out = el('div', { class: 'result' }), table = el('tbody'), cash = el('p', { class: 'left', role: 'status' });
   // 가계부에서 '남은 현금으로 투자전략 짜 보기'를 눌렀을 때 넘어온 금액
   try { const n = +localStorage.getItem('stock-amount'); localStorage.removeItem('stock-amount'); if (n > 0) { s.amount = Math.min(1e11, Math.floor(n)); save(); } } catch { /* 저장소를 쓸 수 없는 브라우저 */ }
   const seg = (label, key, opts) => el('div', { class: 'field' }, el('span', {}, label), el('div', { class: 'seg', role: 'group', 'aria-label': label }, opts.map(([k, n]) => button(n, () => { s[key] = k; s.w = weights(s.risk, s.term); KEYS.forEach((g) => { inputs[g].value = s.w[g]; }); paint(); save(); }, { 'data-k': `${key}-${k}` }))));

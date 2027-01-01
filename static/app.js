@@ -1,20 +1,21 @@
-// 에스비 증권: 로그인, 첫 화면(계좌), 시세, 뉴스. 고치면 HTML과 모든 import의 ?v=를 같은 새 숫자로 바꿉니다.
-import { accounts, dailyPage, dot } from './accounts.js?v=5';
-import { hills, lineChart, spark } from './chart.js?v=5';
-import { $, ask, button, el, formDialog, gain as diff, pct, rate, session, toast, tone, when, won } from './common.js?v=5';
-import { cashLine, checkPage, guide, linkPage } from './guide.js?v=5';
-import { total, ymd } from './model.js?v=5';
-import { quantity, saving as grow } from './plan.js?v=5';
+// 에스비 증권: 로그인, 메뉴, 계좌, 시세, 뉴스. 첫 화면(이 종목 집중 탐구)은 focus.js에 있습니다. 고치면 HTML과 모든 import의 ?v=를 같은 새 숫자로 바꿉니다.
+import { accounts, dailyPage, dot } from './accounts.js?v=6';
+import { hills, lineChart, spark } from './chart.js?v=6';
+import { $, ask, button, el, formDialog, gain as diff, pct, rate, session, toast, tone, when, won } from './common.js?v=6';
+import { checkPage, focusPage } from './focus.js?v=6';
+import { cashLine, guide, linkPage } from './guide.js?v=6';
+import { total, ymd } from './model.js?v=6';
+import { quantity, saving as grow } from './plan.js?v=6';
 
 export const G = { krStock: ['국내 개별주', 'kr'], usStock: ['미국 개별주', 'us'], krEtf: ['국내 ETF', 'kr'], usEtf: ['미국 ETF', 'us'] };
-const PAGES = { home, daily: (at) => dailyPage(view, at), link: () => linkPage(view), market, check: () => checkPage(view), strategy: () => guide(view), calc, news };
+const PAGES = { home: () => focusPage(view), account, daily: (at) => dailyPage(view, at), link: () => linkPage(view), market, check: () => checkPage(view), strategy: () => guide(view), calc, news };
 // 메뉴: [이름, 주소, 하위 메뉴]. 위쪽 메뉴는 휴대폰 아래쪽에 한 줄로 들어가게 다섯 개까지만 둡니다.
 const MENU = [
-  ['계좌', 'home', [['현황', 'home'], ['일자별', 'daily'], ['가계부 연결', 'link']]],
-  ['시세', 'market'],
-  ['종목 점검', 'check'],
+  ['종목점검', 'home', [['이 종목 집중 탐구', 'home'], ['내 기준으로 종목 보기', 'check']]],
   ['투자전략', 'strategy', [['내 전략', 'strategy'], ['수량 계산', 'calc/qty'], ['적립 계산', 'calc/grow']]],
+  ['시세', 'market'],
   ['뉴스', 'news'],
+  ['계좌', 'account', [['현황', 'account'], ['일자별', 'daily'], ['가계부 연결', 'link']]],
 ];
 const view = $('#view'), ui = { sel: '', tab: 'all', q: '', sort: 'base', days: 65, news: 'market' }, papers = {};
 export const S = { items: [], settings: {}, fx: 0, version: 0, book: null, days: [] };
@@ -40,7 +41,7 @@ function editHold(i, k, done) {
 }
 const gain = (cost, value) => el('small', { class: tone(value - cost) }, `${value >= cost ? '+' : '-'}${won(Math.abs(value - cost))}${cost ? ` (${pct((value / cost - 1) * 100)})` : ''}`);
 export const live = () => S.items.filter((i) => i.price);
-const back = (i, n) => { const s = i.series.slice(-n - 1); return s.length > n / 2 ? (i.price / s[0] - 1) * 100 : null; };
+export const back = (i, n) => { const s = i.series.slice(-n - 1); return s.length > n / 2 ? (i.price / s[0] - 1) * 100 : null; };
 const flag = (g) => el('img', { src: `static/flag-${G[g][1]}.webp`, width: 26, height: 26, alt: '' });
 
 // ---------- 자료 ----------
@@ -80,7 +81,7 @@ async function refresh(force) {
   try { put((await ask('quotes', { force })).quotes); } catch (e) { if (e.status !== 401) toast(`시세를 새로 받지 못했습니다. ${e.message}`); }
   busy = false;
   // 글을 쓰는 중이면 화면을 다시 그리지 않습니다
-  if (session.get() && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) && ['home', 'market', 'check', 'strategy', 'calc'].includes(page) && !$('dialog[open]')) draw(); else document.querySelectorAll('.reload').forEach((b) => { b.disabled = false; b.textContent = '새로 받기'; });
+  if (session.get() && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) && ['home', 'account', 'market', 'check', 'strategy', 'calc'].includes(page) && !$('dialog[open]')) draw(); else document.querySelectorAll('.reload').forEach((b) => { b.disabled = false; b.textContent = '새로 받기'; });
 }
 setInterval(() => { if (session.get() && q && !document.hidden && Date.now() - q.at > 5 * 60000) refresh(); }, 60000);
 export function stampBar() {
@@ -88,14 +89,15 @@ export function stampBar() {
   return el('div', { class: 'stamp' }, el('span', {}, q.at ? `${when(q.at)}에 받음` : '아직 받은 시세가 없습니다'), bad.length > 0 && el('span', { class: 'late' }, `마지막 시세로 표시: ${bad.length > 3 ? `${bad.length}개` : bad.join(', ')}`), button('새로 받기', () => refresh(true), { class: 'btn small reload', disabled: busy }));
 }
 
-// ---------- 첫 화면 ----------
-function home() {
+// ---------- 계좌 ----------
+// 그룹 흐름: 종목마다 석 달 전을 1로 두고 평균
+export const groupLines = () => Object.keys(G).map((id) => {
+  const a = live().filter((i) => i.group === id && i.series.length >= 60).map((i) => i.series.slice(-60));
+  return { id, line: a.length ? Array.from({ length: 60 }, (_, k) => a.reduce((s, x) => s + x[k] / x[0], 0) / a.length) : null };
+}).filter((x) => x.line);
+function account() {
   const list = live(), up = list.filter((i) => tone(i.rate) === 'up').length, down = list.filter((i) => tone(i.rate) === 'down').length;
-  // 그룹 흐름: 종목마다 석 달 전을 1로 두고 평균
-  const lines = Object.keys(G).map((id) => {
-    const a = list.filter((i) => i.group === id && i.series.length >= 60).map((i) => i.series.slice(-60));
-    return { id, line: a.length ? Array.from({ length: 60 }, (_, k) => a.reduce((s, x) => s + x[k] / x[0], 0) / a.length) : null };
-  }).filter((x) => x.line);
+  const lines = groupLines();
   const memos = S.items.filter((i) => S.settings.memo[i.id]), say = el('div', { class: 'say' }), heads = el('ul', { class: 'heads' }, el('li', { class: 'dim' }, '뉴스를 불러오는 중입니다.'));
   const paint = () => {
     const t = S.book ? total(S.book.accounts) : null;
@@ -163,7 +165,7 @@ function one(box, i, rows) {
     el('div', { class: 'head hold' }, el('h3', {}, '보유 기록'), button('추가', () => editHold(i, -1, () => one(box, i, rows)), { class: 'btn small' })),
     holds(i).length > 0 && el('ul', { class: 'holds' }, holds(i).map(([name, n, avg], k) => { const fx = usd(i) ? S.fx : 1; return el('li', {}, el('b', {}, name, el('small', {}, `${n.toLocaleString('ko-KR')}주, 평균 ${money(i, avg)}`)), el('span', {}, won(n * (i.price || avg) * fx), gain(n * avg * fx, n * (i.price || avg) * fx)), button('고치기', () => editHold(i, k, () => one(box, i, rows)), { class: 'btn small' })); })),
     el('label', { class: 'field' }, el('span', {}, '내 투자 메모'), memo),
-    el('div', { class: 'row' }, button('이 종목 뉴스', () => { ui.news = i.id; location.hash = 'news'; }, { class: 'btn small' }), button('종목 고치기', () => edit(i), { class: 'btn small' }), button('목록에서 빼기', async () => {
+    el('div', { class: 'row' }, button('이 종목 뉴스', () => showNews(i.id), { class: 'btn small' }), button('종목 고치기', () => edit(i), { class: 'btn small' }), button('목록에서 빼기', async () => {
       if (!confirm(`${i.name}을(를) 목록에서 뺄까요? 메모와 보유 기록도 함께 지워집니다.`)) return;
       try { await settle(); take(await ask('remove', { id: i.id })); toast(`${i.name}을(를) 뺐습니다.`); draw(); } catch (e) { toast(e.message); }
     }, { class: 'btn small' }))].flat().filter(Boolean));
@@ -185,7 +187,8 @@ function edit(i) {
 }
 
 // ---------- 뉴스 ----------
-async function getNews(key, force) {
+export function showNews(id) { ui.news = id; location.hash = 'news'; }
+export async function getNews(key, force) {
   const old = papers[key];
   if (old && !force && Date.now() - old.at < 5 * 60000) return old;
   return (papers[key] = await ask('news', { key, force }));
@@ -195,7 +198,7 @@ function ago(t) {
   return !t ? '' : m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : new Date(t).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' });
 }
 const named = (title) => S.items.filter((i) => i.group.endsWith('Stock') && (i.name.length < 3 ? new RegExp(`(^|[^A-Za-z가-힣])${i.name.replace(/[^\w가-힣]/g, '')}(㈜|\\(주\\)|[,\\s·…]|$)`).test(title) : title.includes(i.name)));
-const newsRow = (n) => el('li', {}, el('a', { href: n.link, target: '_blank', rel: 'noopener noreferrer' }, n.title), el('p', {}, `${n.source} · ${ago(n.time)}`, named(n.title).map((i) => el('a', { class: `tag ${i.group}`, href: `#market/${i.id}` }, i.name))));
+export const newsRow = (n) => el('li', {}, el('a', { href: n.link, target: '_blank', rel: 'noopener noreferrer' }, n.title), el('p', {}, `${n.source} · ${ago(n.time)}`, named(n.title).map((i) => el('a', { class: `tag ${i.group}`, href: `#market/${i.id}` }, i.name))));
 function news() {
   const list = el('ul', { class: 'news' }), at = el('span', { role: 'status' }), find = el('input', { type: 'search', placeholder: '제목에서 찾기', 'aria-label': '기사 제목 검색', oninput: () => paint() });
   let data = null, turn = 0;
@@ -246,7 +249,7 @@ export function draw() {
   const name = paintMenu(page === 'calc' ? `calc/${id === 'grow' ? 'grow' : 'qty'}` : page);
   document.title = page === 'home' ? '에스비 증권' : `${name} | 에스비 증권`;
   saved.show = () => {};
-  PAGES[page](page === 'home' ? undefined : id);
+  PAGES[page](id);
 }
 addEventListener('hashchange', () => { if (q) { draw(); scrollTo(0, 0); } });
 let wide = innerWidth;

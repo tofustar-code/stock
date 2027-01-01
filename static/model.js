@@ -60,3 +60,25 @@ export function check(series, avg, { stop, trail }) {
   if (m1 && m0) { const a = now >= m1, b = series[n - 2] >= m0; if (a !== b) r.marks.push(a ? '50일선 위로' : '50일선 아래로'); }
   return r;
 }
+
+// ---------- 투자전략 적합도(100점) ----------
+// 담을 종목에 적었는지, 그룹 목표 비율, 내 기준을 지키는지, 50일선. 배점을 바꾸려면 FIT만 고칩니다.
+export const FIT = { plan: 40, group: 20, limit: 25, line: 15 };
+// plan: 계좌마다 적은 비중의 합, top: 그 합이 가장 큰 종목의 값, group: 그룹 목표 비율, most: 가장 큰 그룹 비율, out: 수량 계산에서 뺀 종목
+export function fit({ plan, top, group, most, out, buy, high, line, limit }) {
+  const { stop, trail } = limit, cut = buy != null && stop && buy <= -stop, drop = -high;
+  const parts = [
+    ['담을 종목', plan && top ? FIT.plan * (.6 + .4 * plan / top) : 0, FIT.plan, plan ? '내 전략에 적은 종목' : '내 전략에 적지 않은 종목'],
+    ['그룹 비율', out || !most ? 0 : FIT.group * group / most, FIT.group, out ? '수량 계산에서 뺀 종목' : `이 그룹의 목표 비율 ${group}%`],
+    ['내 기준', cut || drop >= trail[1] ? 0 : drop >= trail[0] ? FIT.limit / 2 : FIT.limit, FIT.limit, cut ? `산 값보다 ${stop}% 넘게 내림` : drop >= trail[1] ? `고점보다 ${trail[1]}% 넘게 내림` : drop >= trail[0] ? `고점보다 ${trail[0]}% 넘게 내림` : '고점과 손절매 기준 안'],
+    ['흐름', line == null ? 0 : line >= 0 ? FIT.line : 0, FIT.line, line == null ? '50일 기록이 없음' : line >= 0 ? '50일선 위' : '50일선 아래'],
+  ].map(([n, got, max, why]) => [n, Math.round(got), max, why]);
+  return { parts, out, score: parts.reduce((a, p) => a + p[1], 0) };
+}
+// 날마다의 n일 평균. 앞쪽 n-1일은 빠집니다
+export const average = (s, n) => Array.from({ length: Math.max(0, s.length - n + 1) }, (_, k) => s.slice(k, k + n).reduce((a, v) => a + v, 0) / n);
+// 최근 60거래일에 하루 평균 몇 % 움직였는지(오르내림을 가리지 않음)
+export function swing(series) {
+  const s = series.slice(-61);
+  return s.length < 21 ? 0 : s.slice(1).reduce((a, v, k) => a + Math.abs(v / s[k] - 1), 0) / (s.length - 1) * 100;
+}
